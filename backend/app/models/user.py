@@ -3,6 +3,7 @@ from sqlalchemy import Column, Integer, String, DateTime
 from sqlalchemy.orm import relationship
 from app.database import Base
 
+
 class User(Base):
     __tablename__ = "users"
 
@@ -13,4 +14,6 @@ class User(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     # Relationships
+    estates = relationship("Estate", back_populates="user", cascade="all, delete-orphan")
     image_analyses = relationship("ImageAnalysis", back_populates="user", cascade="all, delete-orphan")
+    settings = relationship("AppSettings", back_populates="user", uselist=False, cascade="all, delete-orphan")

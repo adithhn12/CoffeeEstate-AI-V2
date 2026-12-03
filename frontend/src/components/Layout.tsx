@@ -9,7 +9,15 @@ import {
   LogIn,
   LogOut,
   User as UserIcon,
-  CheckCircle2
+  CheckCircle2,
+  LayoutDashboard,
+  Trees,
+  BarChart3,
+  Briefcase,
+  Users,
+  FileSpreadsheet,
+  Settings,
+  Wheat,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { HealthStatus, ModelStatusInfo } from '../types';
@@ -65,25 +73,21 @@ export const Layout: React.FC = () => {
   };
 
   const navItems = [
-    {
-      label: 'Ripeness Analysis',
-      path: '/',
-      altPath: '/analysis',
-      icon: ScanEye,
-      description: 'Cherry Detection & Maturity'
-    },
-    {
-      label: 'Model Status',
-      path: '/status',
-      altPath: '/settings',
-      icon: ShieldCheck,
-      description: 'Diagnostics & Health'
-    },
+    { label: 'Dashboard', path: '/', altPath: '/dashboard', icon: LayoutDashboard, description: 'Estate Overview' },
+    { label: 'Estate & Sections', path: '/estate', altPath: '/estate', icon: Trees, description: 'Blocks & Freshness' },
+    { label: 'Ripeness Analysis', path: '/analysis', altPath: '/analysis', icon: ScanEye, description: 'Cherry Detection' },
+    { label: 'Ripeness Analytics', path: '/analytics', altPath: '/analytics', icon: BarChart3, description: 'Weighted Metrics' },
+    { label: 'Labour Optimisation', path: '/labour', altPath: '/labour', icon: Briefcase, description: 'Worker Allocation' },
+    { label: 'Harvest Operations', path: '/harvest', altPath: '/harvest', icon: Wheat, description: 'Active Picking & Logs' },
+    { label: 'Worker Management', path: '/workers', altPath: '/workers', icon: Users, description: 'Roster & Attendance' },
+    { label: 'Reports & History', path: '/reports', altPath: '/reports', icon: FileSpreadsheet, description: 'Logs & CSV Export' },
+    { label: 'Model Status', path: '/status', altPath: '/settings', icon: ShieldCheck, description: 'Faster R-CNN Health' },
+    { label: 'Settings', path: '/app-settings', altPath: '/app-settings', icon: Settings, description: 'Freshness & Thresholds' },
   ];
 
   const isNavActive = (item: typeof navItems[0]) => {
     if (item.path === '/') {
-      return location.pathname === '/' || location.pathname === '/analysis';
+      return location.pathname === '/' || location.pathname === '/dashboard';
     }
     return location.pathname.startsWith(item.path) || location.pathname.startsWith(item.altPath);
   };

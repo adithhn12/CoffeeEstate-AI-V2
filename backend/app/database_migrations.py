@@ -15,6 +15,9 @@ def run_database_migrations():
         existing_estate_cols = [row[1] for row in cursor.fetchall()]
 
         estate_cols_to_add = [
+            ("user_id", "INTEGER"),
+            ("coffee_variety", "VARCHAR(100) DEFAULT 'Arabica (Selection 795)'"),
+            ("total_workers", "INTEGER DEFAULT 0"),
             ("total_hectares", "FLOAT"),
             ("area_unit", "VARCHAR(20) DEFAULT 'acres'"),
             ("description", "TEXT"),
@@ -28,9 +31,10 @@ def run_database_migrations():
                 except Exception as e:
                     print(f"[Migration] Notice on estates.{col_name}: {e}")
 
-        # 2. Check columns in 'sections'
+        # 2. Check columns in 'sections' & make area_acres nullable if currently NOT NULL
         cursor = conn.execute(text("PRAGMA table_info(sections)"))
-        existing_section_cols = [row[1] for row in cursor.fetchall()]
+        section_info = {row[1]: row for row in cursor.fetchall()}
+        existing_section_cols = list(section_info.keys())
 
         section_cols_to_add = [
             ("area_hectares", "FLOAT"),
@@ -44,6 +48,48 @@ def run_database_migrations():
                     print(f"[Migration] Added column '{col_name}' to 'sections'")
                 except Exception as e:
                     print(f"[Migration] Notice on sections.{col_name}: {e}")
+
+        if "area_acres" in section_info and section_info["area_acres"][3] == 1:
+            try:
+                conn.execute(text("PRAGMA foreign_keys=OFF"))
+                conn.execute(text("""
+                    CREATE TABLE sections_new (
+                        id INTEGER NOT NULL PRIMARY KEY,
+                        estate_id INTEGER NOT NULL,
+                        name VARCHAR(100) NOT NULL,
+                        section_code VARCHAR(20) NOT NULL,
+                        area_acres FLOAT,
+                        area_hectares FLOAT,
+                        color VARCHAR(20) DEFAULT '#15803d',
+                        boundary_geojson TEXT,
+                        coffee_variety VARCHAR(100),
+                        elevation_meters FLOAT,
+                        slope_aspect VARCHAR(50),
+                        soil_type VARCHAR(100),
+                        planting_year INTEGER,
+                        shade_tree_species VARCHAR(150),
+                        target_plants_per_acre INTEGER,
+                        available_workers INTEGER,
+                        min_workers_needed INTEGER,
+                        max_workers_allowed INTEGER,
+                        status VARCHAR(50),
+                        notes TEXT,
+                        is_sample_data BOOLEAN,
+                        created_at DATETIME,
+                        updated_at DATETIME,
+                        FOREIGN KEY (estate_id) REFERENCES estates (id) ON DELETE CASCADE
+                    )
+                """))
+                conn.execute(text("INSERT INTO sections_new SELECT id, estate_id, name, section_code, area_acres, area_hectares, color, boundary_geojson, coffee_variety, elevation_meters, slope_aspect, soil_type, planting_year, shade_tree_species, target_plants_per_acre, available_workers, min_workers_needed, max_workers_allowed, status, notes, is_sample_data, created_at, updated_at FROM sections"))
+                conn.execute(text("DROP TABLE sections"))
+                conn.execute(text("ALTER TABLE sections_new RENAME TO sections"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_sections_id ON sections (id)"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_sections_estate_id ON sections (estate_id)"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_sections_section_code ON sections (section_code)"))
+                conn.execute(text("PRAGMA foreign_keys=ON"))
+                print("[Migration] Migrated 'sections.area_acres' to nullable")
+            except Exception as e:
+                print(f"[Migration] Notice on sections rebuild: {e}")
 
         # 3. Migrate 'image_analyses.section_id' to nullable if it is currently NOT NULL.
         cursor = conn.execute(text("PRAGMA table_info(image_analyses)"))
@@ -104,24 +150,67 @@ def run_database_migrations():
                 except Exception as e:
                     print(f"[Migration] Notice on adding user_id: {e}")
 
-        # 4. Check for 'analysis_mode' in 'image_analyses'
+        # 4. Check for new columns in 'image_analyses'
         cursor = conn.execute(text("PRAGMA table_info(image_analyses)"))
         current_analysis_cols = [row[1] for row in cursor.fetchall()]
-        if "analysis_mode" not in current_analysis_cols:
-            try:
-                conn.execute(text("ALTER TABLE image_analyses ADD COLUMN analysis_mode VARCHAR(50) DEFAULT 'branch'"))
-                print("[Migration] Added column 'analysis_mode' to 'image_analyses'")
-            except Exception as e:
-                print(f"[Migration] Notice on image_analyses.analysis_mode: {e}")
+        analysis_cols_to_add = [
+            ("analysis_mode", "VARCHAR(50) DEFAULT 'branch'"),
+            ("estate_id", "INTEGER"),
+            ("session_id", "VARCHAR(64)"),
+            ("plant_ripeness_score", "INTEGER DEFAULT 0"),
+            ("evaluable_cherries", "INTEGER DEFAULT 0"),
+            ("tiles_processed", "INTEGER DEFAULT 1"),
+        ]
+        for col_name, col_type in analysis_cols_to_add:
+            if col_name not in current_analysis_cols:
+                try:
+                    conn.execute(text(f"ALTER TABLE image_analyses ADD COLUMN {col_name} {col_type}"))
+                    print(f"[Migration] Added column '{col_name}' to 'image_analyses'")
+                except Exception as e:
+                    print(f"[Migration] Notice on image_analyses.{col_name}: {e}")
+        # 5. Ensure 'workers' & 'labour_allocations' have all required columns (for legacy DBs)
+        cursor = conn.execute(text("PRAGMA table_info(workers)"))
+        worker_cols = [row[1] for row in cursor.fetchall()]
+        if worker_cols:
+            for col_name, col_type in [
+                ("user_id", "INTEGER"),
+                ("estate_id", "INTEGER"),
+                ("worker_code", "VARCHAR(30) DEFAULT 'W-001'"),
+                ("name", "VARCHAR(100) DEFAULT 'Worker'"),
+                ("phone", "VARCHAR(30) DEFAULT ''"),
+                ("employment_status", "VARCHAR(30) DEFAULT 'active'"),
+                ("current_section_id", "INTEGER"),
+                ("created_at", "DATETIME"),
+                ("updated_at", "DATETIME"),
+            ]:
+                if col_name not in worker_cols:
+                    try:
+                        conn.execute(text(f"ALTER TABLE workers ADD COLUMN {col_name} {col_type}"))
+                        print(f"[Migration] Added column '{col_name}' to 'workers'")
+                    except Exception as e:
+                        print(f"[Migration] Notice on workers.{col_name}: {e}")
 
-        # 4. Check for 'analysis_mode' in 'image_analyses'
-        cursor = conn.execute(text("PRAGMA table_info(image_analyses)"))
-        current_analysis_cols = [row[1] for row in cursor.fetchall()]
-        if "analysis_mode" not in current_analysis_cols:
-            try:
-                conn.execute(text("ALTER TABLE image_analyses ADD COLUMN analysis_mode VARCHAR(50) DEFAULT 'branch'"))
-                print("[Migration] Added column 'analysis_mode' to 'image_analyses'")
-            except Exception as e:
-                print(f"[Migration] Notice on image_analyses.analysis_mode: {e}")
+        cursor = conn.execute(text("PRAGMA table_info(labour_allocations)"))
+        labour_cols = [row[1] for row in cursor.fetchall()]
+        if labour_cols:
+            for col_name, col_type in [
+                ("user_id", "INTEGER"),
+                ("estate_id", "INTEGER"),
+                ("created_at", "DATETIME"),
+                ("confirmed_at", "DATETIME"),
+                ("status", "VARCHAR(30) DEFAULT 'recommended'"),
+                ("total_available_workers", "INTEGER DEFAULT 0"),
+                ("total_allocated_workers", "INTEGER DEFAULT 0"),
+                ("freshness_days_limit", "INTEGER DEFAULT 3"),
+                ("override_used", "BOOLEAN DEFAULT 0"),
+                ("override_reason", "TEXT"),
+                ("allocations_json", "TEXT DEFAULT '[]'"),
+            ]:
+                if col_name not in labour_cols:
+                    try:
+                        conn.execute(text(f"ALTER TABLE labour_allocations ADD COLUMN {col_name} {col_type}"))
+                        print(f"[Migration] Added column '{col_name}' to 'labour_allocations'")
+                    except Exception as e:
+                        print(f"[Migration] Notice on labour_allocations.{col_name}: {e}")
 
         conn.commit()

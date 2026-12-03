@@ -88,6 +88,8 @@ class BatchAnalysisResponse(BaseModel):
 class ModelStatusResponse(BaseModel):
     model_name: str
     model_version: str
+    active_architecture: Optional[str] = None
+    frcnn_active: Optional[bool] = None
     weights_path: str
     weights_exist: bool
     device: str

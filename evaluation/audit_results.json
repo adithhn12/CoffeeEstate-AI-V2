@@ -1,0 +1,332 @@
+{
+  "hardware": {
+    "device": "cuda:0",
+    "gpu_name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "cpu_count": 16,
+    "total_ram_gb": 15.82
+  },
+  "dataset": {
+    "name": "Croppie Coffee Uganda (YOLO -> FRCNN 80:20 split, seed=42)",
+    "train_images": 6666,
+    "val_images": 1667,
+    "classes": 5
+  },
+  "checkpoint": {
+    "path": "C:\\Users\\ASUS\\Documents\\Coding\\MCA\\Sem 3\\Mini Project\\CoffeeEstateAI Model 2\\ml\\weights\\frcnn_best.pth",
+    "epoch_1_indexed": 4,
+    "conf_threshold": 0.25,
+    "nms_iou_threshold_roi": 0.55,
+    "eval_iou_threshold": 0.5,
+    "eval_wall_time_s": 101.93
+  },
+  "detection_metrics": {
+    "map_50": 0.5785,
+    "map_75": 0.408,
+    "map_5095": 0.3707,
+    "macro_precision": 0.5424,
+    "macro_recall": 0.5867,
+    "macro_f1": 0.5586,
+    "per_class": {
+      "Overripe (Brown)": {
+        "ap50": 0.5336,
+        "precision": 0.6509,
+        "recall": 0.4941,
+        "f1": 0.5618,
+        "tp": 632,
+        "fp": 339,
+        "fn": 647
+      },
+      "Unripe (Green)": {
+        "ap50": 0.821,
+        "precision": 0.7591,
+        "recall": 0.8101,
+        "f1": 0.7837,
+        "tp": 8594,
+        "fp": 2728,
+        "fn": 2015
+      },
+      "Occluded (Unsure)": {
+        "ap50": 0.0028,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 150
+      },
+      "Ripe (Red)": {
+        "ap50": 0.8961,
+        "precision": 0.7383,
+        "recall": 0.9093,
+        "f1": 0.8149,
+        "tp": 13076,
+        "fp": 4635,
+        "fn": 1304
+      },
+      "Semi-ripe (Yellow)": {
+        "ap50": 0.6392,
+        "precision": 0.5639,
+        "recall": 0.72,
+        "f1": 0.6325,
+        "tp": 2404,
+        "fp": 1859,
+        "fn": 935
+      }
+    }
+  },
+  "confusion_matrix_6x6": {
+    "labels": [
+      "Overripe (Brown)",
+      "Unripe (Green)",
+      "Occluded (Unsure)",
+      "Ripe (Red)",
+      "Semi-ripe (Yellow)",
+      "Background (FP/FN)"
+    ],
+    "matrix": [
+      [
+        541,
+        36,
+        0,
+        380,
+        22,
+        300
+      ],
+      [
+        22,
+        8276,
+        0,
+        139,
+        557,
+        1615
+      ],
+      [
+        5,
+        18,
+        0,
+        18,
+        14,
+        95
+      ],
+      [
+        57,
+        23,
+        0,
+        12918,
+        143,
+        1239
+      ],
+      [
+        10,
+        326,
+        0,
+        728,
+        1899,
+        376
+      ],
+      [
+        336,
+        2643,
+        0,
+        3528,
+        1628,
+        0
+      ]
+    ]
+  },
+  "ripeness_and_counting": {
+    "total_gt_cherries": 29757,
+    "total_pred_cherries": 34267,
+    "overall_count_ratio": 1.1516,
+    "per_image_count_mae": 3.8764,
+    "per_image_count_rmse": 6.3602,
+    "per_image_count_bias": 2.7055,
+    "count_pearson_r": 0.976,
+    "gt_class_totals": {
+      "Overripe (Brown)": 1279,
+      "Unripe (Green)": 10609,
+      "Occluded (Unsure)": 150,
+      "Ripe (Red)": 14380,
+      "Semi-ripe (Yellow)": 3339
+    },
+    "pred_class_totals": {
+      "Overripe (Brown)": 971,
+      "Unripe (Green)": 11322,
+      "Occluded (Unsure)": 0,
+      "Ripe (Red)": 17711,
+      "Semi-ripe (Yellow)": 4263
+    },
+    "category_pct_mae_total_denom": {
+      "Overripe (Brown)": 3.08,
+      "Unripe (Green)": 5.17,
+      "Occluded (Unsure)": 0.44,
+      "Ripe (Red)": 7.86,
+      "Semi-ripe (Yellow)": 5.87
+    },
+    "overall_pct_mae_total_denom": 4.48,
+    "category_pct_mae_eval_denom": {
+      "Overripe (Brown)": 3.08,
+      "Unripe (Green)": 5.18,
+      "Ripe (Red)": 7.85,
+      "Semi-ripe (Yellow)": 5.89
+    },
+    "overall_pct_mae_eval_denom": 5.5,
+    "plant_ripeness_score_mae": 7.16,
+    "branch_guard_rejected_count": 551,
+    "branch_guard_rejected_pct": 33.05,
+    "branch_guard_reasons": {
+      "total_lt_8": 540,
+      "evaluable_0": 5,
+      "mean_conf_lt_055": 38
+    }
+  },
+  "tiling_and_duplicates": {
+    "samples_tested": 30,
+    "test_resolution": "1280x960 (6 tiles of 640x640, stride=512)",
+    "mean_single_pass_count": 31.7,
+    "mean_tiled_raw_count": 87.93,
+    "mean_tiled_post_nms_count": 42.63,
+    "mean_duplicates_suppressed_per_img": 45.3,
+    "cross_class_overlapping_duplicates_surviving_nms": 230
+  },
+  "performance_benchmarks": [
+    {
+      "config": "640x480 (Branch)",
+      "resolution": "640x480",
+      "tiled": false,
+      "tiles": 1,
+      "preprocess_ms": 4.62,
+      "tiling_ms": 0.0,
+      "inference_ms": 70.43,
+      "avg_inference_per_tile_ms": 70.43,
+      "postprocess_ms": 4.3,
+      "total_ms": 79.35,
+      "images_per_minute": 756.1,
+      "cpu_percent": 782.2,
+      "ram_mb": 1236.0,
+      "peak_vram_mb": 731.8
+    },
+    {
+      "config": "1280x720 (Branch HD)",
+      "resolution": "1280x720",
+      "tiled": false,
+      "tiles": 1,
+      "preprocess_ms": 14.53,
+      "tiling_ms": 0.0,
+      "inference_ms": 64.63,
+      "avg_inference_per_tile_ms": 64.63,
+      "postprocess_ms": 0.3,
+      "total_ms": 79.47,
+      "images_per_minute": 755.0,
+      "cpu_percent": 736.7,
+      "ram_mb": 1268.5,
+      "peak_vram_mb": 699.5
+    },
+    {
+      "config": "1920x1080 (Whole-Plant)",
+      "resolution": "1920x1080",
+      "tiled": true,
+      "tiles": 8,
+      "preprocess_ms": 0.0,
+      "tiling_ms": 0.05,
+      "inference_ms": 574.98,
+      "avg_inference_per_tile_ms": 71.87,
+      "postprocess_ms": 0.33,
+      "total_ms": 575.37,
+      "images_per_minute": 104.3,
+      "cpu_percent": 737.9,
+      "ram_mb": 1258.6,
+      "peak_vram_mb": 728.6
+    },
+    {
+      "config": "2560x1920 (Whole-Plant Max)",
+      "resolution": "2560x1920",
+      "tiled": true,
+      "tiles": 20,
+      "preprocess_ms": 0.0,
+      "tiling_ms": 0.07,
+      "inference_ms": 1416.18,
+      "avg_inference_per_tile_ms": 70.81,
+      "postprocess_ms": 0.38,
+      "total_ms": 1416.64,
+      "images_per_minute": 42.4,
+      "cpu_percent": 751.1,
+      "ram_mb": 1269.0,
+      "peak_vram_mb": 761.7
+    }
+  ],
+  "robustness": {
+    "Dense Clusters (>=10 cherries)": {
+      "num_images": 859,
+      "map_50": 0.5736,
+      "map_5095": 0.3617,
+      "macro_precision": 0.5555,
+      "macro_recall": 0.5765,
+      "macro_f1": 0.5594,
+      "count_mae": 5.76
+    },
+    "Sparse Clusters (1-3 cherries)": {
+      "num_images": 354,
+      "map_50": 0.6271,
+      "map_5095": 0.4485,
+      "macro_precision": 0.4257,
+      "macro_recall": 0.6637,
+      "macro_f1": 0.5161,
+      "count_mae": 1.26
+    },
+    "Low Light / Shadowed (Luma < 90)": {
+      "num_images": 479,
+      "map_50": 0.5568,
+      "map_5095": 0.3376,
+      "macro_precision": 0.5367,
+      "macro_recall": 0.559,
+      "macro_f1": 0.5431,
+      "count_mae": 3.83
+    },
+    "Bright / High Exposure (Luma > 150)": {
+      "num_images": 217,
+      "map_50": 0.6323,
+      "map_5095": 0.4512,
+      "macro_precision": 0.5137,
+      "macro_recall": 0.6597,
+      "macro_f1": 0.5735,
+      "count_mae": 2.89
+    },
+    "Predominantly Ripe (>=70% Red)": {
+      "num_images": 707,
+      "map_50": 0.4977,
+      "map_5095": 0.3218,
+      "macro_precision": 0.4762,
+      "macro_recall": 0.5316,
+      "macro_f1": 0.4996,
+      "count_mae": 2.71
+    },
+    "Predominantly Unripe (>=70% Green)": {
+      "num_images": 414,
+      "map_50": 0.4909,
+      "map_5095": 0.323,
+      "macro_precision": 0.4086,
+      "macro_recall": 0.5793,
+      "macro_f1": 0.4466,
+      "count_mae": 4.0
+    },
+    "Mixed Maturity (Red>=20% & Green>=20%)": {
+      "num_images": 266,
+      "map_50": 0.4972,
+      "map_5095": 0.3094,
+      "macro_precision": 0.4893,
+      "macro_recall": 0.5368,
+      "macro_f1": 0.4974,
+      "count_mae": 5.63
+    },
+    "Contains Occluded (low_visibility_unsure)": {
+      "num_images": 110,
+      "map_50": 0.4943,
+      "map_5095": 0.2884,
+      "macro_precision": 0.5206,
+      "macro_recall": 0.4831,
+      "macro_f1": 0.4871,
+      "count_mae": 6.87
+    }
+  }
+}

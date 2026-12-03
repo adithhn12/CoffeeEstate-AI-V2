@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 import {
 
@@ -44,7 +45,7 @@ import {
 
 import { api } from '../api/client';
 
-import { ImageAnalysis, BatchAnalysisResponse } from '../types';
+import { ImageAnalysis, BatchAnalysisResponse, SectionInfo } from '../types';
 
 import { useAuth } from '../context/AuthContext';
 
@@ -57,6 +58,7 @@ const MAX_HISTORY_DISPLAY = 5;
 export const RipenessAnalysis: React.FC = () => {
 
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
 
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
 
@@ -75,6 +77,8 @@ export const RipenessAnalysis: React.FC = () => {
   const [history, setHistory] = useState<ImageAnalysis[]>([]);
 
   const [selectedHistoryItem, setSelectedHistoryItem] = useState<ImageAnalysis | null>(null);
+  const [sections, setSections] = useState<SectionInfo[]>([]);
+  const [selectedSectionId, setSelectedSectionId] = useState<number | null>(null);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -89,20 +93,28 @@ export const RipenessAnalysis: React.FC = () => {
   // If user logs out, reset mode to branch
 
   useEffect(() => {
-
     if (!user) {
-
       setAnalysisMode('branch');
-
+      setSections([]);
+      setSelectedSectionId(null);
+    } else {
+      api.getCurrentEstate().then((res) => {
+        setSections(res.sections);
+        const paramId = searchParams.get('sectionId');
+        const parsedParam = paramId ? parseInt(paramId, 10) : null;
+        if (parsedParam && res.sections.some((s) => s.id === parsedParam)) {
+          setSelectedSectionId(parsedParam);
+        } else if (res.sections.length > 0) {
+          setSelectedSectionId((prev) => prev ?? res.sections[0].id);
+        }
+      }).catch(() => {});
     }
-
     loadHistory();
-
   }, [user]);
 
 
 
-  const loadHistory = async () => {
+  const loadHistory = async (secFilter?: number) => {
 
     if (!user) {
 
@@ -114,7 +126,7 @@ export const RipenessAnalysis: React.FC = () => {
 
     try {
 
-      const h = await api.getAnalysisHistory(undefined);
+      const h = await api.getAnalysisHistory(secFilter);
 
       const sorted = [...h].sort(
 
@@ -205,9 +217,14 @@ export const RipenessAnalysis: React.FC = () => {
       setErrorMsg(null);
 
 
+      if (user && !selectedSectionId) {
+        setErrorMsg('Please select an estate section before running analysis.');
+        return;
+      }
+
       const effectiveMode = user ? analysisMode : 'branch';
 
-      const res = await api.uploadAndAnalyze(null, selectedFiles, confidence, effectiveMode);
+      const res = await api.uploadAndAnalyze(user ? selectedSectionId : null, selectedFiles, confidence, effectiveMode);
 
 
       setAnalysisResult(res);
@@ -219,9 +236,8 @@ export const RipenessAnalysis: React.FC = () => {
       }
 
       if (user) {
-
-        loadHistory();
-
+        loadHistory(selectedSectionId ?? undefined);
+        api.getCurrentEstate().then((e) => setSections(e.sections)).catch(() => {});
       }
 
     } catch (err: any) {
@@ -252,7 +268,10 @@ export const RipenessAnalysis: React.FC = () => {
 
       }
 
-      loadHistory();
+      loadHistory(selectedSectionId ?? undefined);
+      if (user) {
+        api.getCurrentEstate().then((e) => setSections(e.sections)).catch(() => {});
+      }
 
     } catch (err: any) {
 
@@ -604,6 +623,47 @@ export const RipenessAnalysis: React.FC = () => {
 
       <div className="card-mobile p-4 sm:p-6 space-y-4">
 
+
+        {/* Estate Section Selector — Mandatory when logged in */}
+        {user && (
+          <div>
+            <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
+              Estate Section *
+            </label>
+            <select
+              value={selectedSectionId ?? ''}
+              onChange={(e) => {
+                const nextId = e.target.value ? parseInt(e.target.value, 10) : null;
+                setSelectedSectionId(nextId);
+                if (user) loadHistory(nextId ?? undefined);
+              }}
+              className="w-full px-3 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-xs font-semibold text-stone-900 focus:outline-none focus:border-emerald-700"
+            >
+              {sections.length === 0 && <option value="">Loading sections...</option>}
+              {sections.map((sec) => (
+                <option key={sec.id} value={sec.id}>
+                  {sec.name} ({sec.area_acres ? `${sec.area_acres} ac` : 'Unspecified area'} — {sec.freshness_status})
+                </option>
+              ))}
+            </select>
+            {(() => {
+              const activeSec = sections.find((s) => s.id === selectedSectionId);
+              if (!activeSec || !activeSec.latest_analysis) return null;
+              return (
+                <div className="mt-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-950 flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    <strong>{activeSec.name} Aggregated Ripeness</strong> ({activeSec.analysis_count} image{activeSec.analysis_count === 1 ? '' : 's'}):{' '}
+                    <strong>{activeSec.latest_analysis.red_pct}%</strong> Ripe ·{' '}
+                    <strong>{activeSec.latest_analysis.yellow_pct}%</strong> Semi-Ripe ·{' '}
+                    <strong>{activeSec.latest_analysis.green_pct}%</strong> Unripe ·{' '}
+                    <strong>{activeSec.latest_analysis.dark_brown_pct}%</strong> Overripe
+                  </span>
+                  <span className="font-semibold">{activeSec.latest_analysis.total_cherries} total cherries</span>
+                </div>
+              );
+            })()}
+          </div>
+        )}
 
         {/* Analysis Scope Selector — Visible ONLY after login */}
 

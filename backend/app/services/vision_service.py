@@ -133,6 +133,8 @@ class VisionService:
 
             self._frcnn_model = frcnn
             self._frcnn_active = True
+            self.model_version = "Faster-RCNN-ResNet50-FPN-Croppie-v2.0"
+            self.model_status = "Faster R-CNN (ResNet50-FPN) — Trained on Croppie Coffee dataset (80:20 split)"
             epoch = ckpt.get("epoch", "?")
             map50 = ckpt.get("map50", "N/A")
             print(f"[VisionService] Loaded Faster R-CNN from {target_path} "
@@ -198,10 +200,10 @@ class VisionService:
             "class_mappings": settings.CLASS_NAMES,
             "dataset_info": {
                 "source": "Croppie Coffee Uganda (Alliance Bioversity & CIAT / Producers Direct)",
-                "train_images": 5836,
-                "val_images": 2497,
+                "train_images": 6666 if self._frcnn_active else 5836,
+                "val_images": 1667 if self._frcnn_active else 2497,
                 "classes": 5,
-                "split_ratio": "80:20 (Faster R-CNN) / 70:30 (YOLOv8)",
+                "split_ratio": "80:20 (Faster R-CNN)" if self._frcnn_active else "70:30 (YOLOv8)",
             },
             "detection_parameters": {
                 "confidence_threshold": settings.CONFIDENCE_THRESHOLD,
@@ -325,7 +327,7 @@ class VisionService:
         evaluable_check = counts[0] + counts[1] + counts[3] + counts[4]
         mean_conf_check = float(np.mean([d["confidence"] for d in detections])) if detections else 0.0
 
-        if total_detected < 8 or evaluable_check == 0 or mean_conf_check < 0.55:
+        if total_detected < 3 or evaluable_check == 0 or mean_conf_check < 0.35:
             raise ValueError(
                 "Invalid image: This does not look like a correct image of coffee cherries. "
                 "Please upload a clear close-up photograph of a coffee branch with visible cherries."
@@ -431,7 +433,7 @@ class VisionService:
             "maturity_notes": maturity_notes,
             "detections": detections,
             "annotated_storage_path": annotated_path,
-            "plant_ripeness_score": min(100, round((evaluable_red_pct * 1.0) + (evaluable_yellow_pct * 0.45))),
+            "plant_ripeness_score": min(100, round((evaluable_red_pct * 1.0) + (evaluable_dark_brown_pct * 1.0) + (evaluable_yellow_pct * 0.50))),
             "tiles_processed": 1,
             "quality_assessment": "High (Close-up Branch Analysis)",
             "denominator_note": (
@@ -576,21 +578,36 @@ class VisionService:
         )
 
         if self._frcnn_active and self._frcnn_model is not None:
-            # ── Faster R-CNN tiled inference ───────────────────────────────
-            for x_offset, y_offset, tile_img in tiles:
-                tile_dets, _ = self._run_frcnn_inference(
-                    tile_img, tile_size, tile_size, confidence_threshold * 0.8
-                )
-                for d in tile_dets:
-                    coords = d.get("pixel_coords", [0, 0, 0, 0])
-                    all_boxes.append([
-                        coords[0] + x_offset,
-                        coords[1] + y_offset,
-                        coords[2] + x_offset,
-                        coords[3] + y_offset,
-                        d["confidence"],
-                        d["class_id"],
-                    ])
+            # ── Faster R-CNN batched tiled inference (batch_size=4) ────────
+            frcnn_batch_size = 4
+            frcnn_conf = confidence_threshold * 0.8
+            for i in range(0, len(tiles), frcnn_batch_size):
+                batch_subset = tiles[i:i + frcnn_batch_size]
+                batch_tensors = [
+                    TF.to_tensor(Image.fromarray(cv2.cvtColor(t[2], cv2.COLOR_BGR2RGB))).to(self._frcnn_device)
+                    for t in batch_subset
+                ]
+                with torch.no_grad():
+                    outputs = self._frcnn_model(batch_tensors)
+
+                for (x_offset, y_offset, _), pred in zip(batch_subset, outputs):
+                    boxes_t = pred["boxes"].cpu()
+                    scores_t = pred["scores"].cpu()
+                    labels_t = pred["labels"].cpu()
+                    for j in range(len(scores_t)):
+                        conf = float(scores_t[j].item())
+                        if conf < frcnn_conf:
+                            continue
+                        cls_id = int(labels_t[j].item()) - 1
+                        if cls_id not in (0, 1, 2, 3, 4):
+                            continue
+                        x1, y1, x2, y2 = boxes_t[j].tolist()
+                        gx1 = max(0.0, min(float(proc_w), x1 + x_offset))
+                        gy1 = max(0.0, min(float(proc_h), y1 + y_offset))
+                        gx2 = max(0.0, min(float(proc_w), x2 + x_offset))
+                        gy2 = max(0.0, min(float(proc_h), y2 + y_offset))
+                        if (gx2 - gx1) > 2 and (gy2 - gy1) > 2:
+                            all_boxes.append([gx1, gy1, gx2, gy2, conf, cls_id])
         elif has_custom_yolo:
             for i in range(0, len(tiles), batch_size):
                 batch_subset = tiles[i:i + batch_size]
@@ -683,7 +700,7 @@ class VisionService:
         evaluable_green_pct = round((counts[1] / evaluable_cherries) * 100, 1) if evaluable_cherries > 0 else 0.0
         evaluable_dark_brown_pct = round((counts[0] / evaluable_cherries) * 100, 1) if evaluable_cherries > 0 else 0.0
 
-        plant_ripeness_score = min(100, round((evaluable_red_pct * 1.0) + (evaluable_yellow_pct * 0.45)))
+        plant_ripeness_score = min(100, round((evaluable_red_pct * 1.0) + (evaluable_dark_brown_pct * 1.0) + (evaluable_yellow_pct * 0.50)))
 
         if total_detected >= 50 and mean_conf >= 0.45:
             quality_assessment = "High Sampling Confidence (Dense Fruit Sampling Across Canopy)"
@@ -760,11 +777,9 @@ class VisionService:
 
             b_t = torch.tensor([[b[0], b[1], b[2], b[3]] for b in boxes], dtype=torch.float32)
             s_t = torch.tensor([b[4] for b in boxes], dtype=torch.float32)
-            c_t = torch.tensor([b[5] for b in boxes], dtype=torch.float32)
-
-            max_coord = float(max(width, height) + 1000)
-            shifted = b_t + c_t.unsqueeze(1) * max_coord
-            keep = torchvision.ops.nms(shifted, s_t, iou_threshold=iou_threshold)
+            # Class-agnostic NMS across overlapping tile boundaries prevents
+            # double-counting the same cherry under two different ripeness classes.
+            keep = torchvision.ops.nms(b_t, s_t, iou_threshold=iou_threshold)
             return [boxes[i] for i in keep.tolist()]
         except Exception:
             boxes_arr = np.array(boxes)

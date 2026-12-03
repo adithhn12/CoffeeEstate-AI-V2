@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
-from app.models.estate import Section
+from app.models.estate import Estate, Section
+from app.models.operations import HarvestOperation
 from app.models.analysis import ImageAnalysis
 from app.models.user import User
 from app.schemas.analysis import ImageAnalysisResponse, BatchAnalysisResponse, ModelStatusResponse
@@ -51,14 +52,31 @@ async def upload_and_analyze_cherries(
     section: Optional[Section] = None
     if section_id is not None:
         section = db.query(Section).filter(Section.id == section_id).first()
+        if section and current_user:
+            estate = db.query(Estate).filter(Estate.id == section.estate_id).first()
+            if estate and estate.user_id is not None and estate.user_id != current_user.id:
+                raise HTTPException(status_code=403, detail="Unauthorized access to this estate section.")
 
     inferred_variety = section.coffee_variety if section else "Arabica (Selection 795)"
 
     effective_section_id: Optional[int] = section_id
-    if effective_section_id is None:
+    effective_estate_id: Optional[int] = section.estate_id if section else None
+    if effective_section_id is None and current_user:
+        user_estate = db.query(Estate).filter(Estate.user_id == current_user.id).first()
+        if user_estate:
+            effective_estate_id = user_estate.id
+            first_section = db.query(Section).filter(Section.estate_id == user_estate.id).order_by(Section.id).first()
+            if first_section:
+                effective_section_id = first_section.id
+                section = first_section
+                inferred_variety = section.coffee_variety or inferred_variety
+    elif effective_section_id is None:
         first_section = db.query(Section).order_by(Section.id).first()
         if first_section:
             effective_section_id = first_section.id
+            effective_estate_id = first_section.estate_id
+
+    batch_session_id = uuid.uuid4().hex[:16]
 
     if not files:
         raise HTTPException(status_code=400, detail="No image files uploaded")
@@ -144,7 +162,9 @@ async def upload_and_analyze_cherries(
         if current_user:
             db_analysis = ImageAnalysis(
                 user_id=current_user.id,
+                estate_id=effective_estate_id,
                 section_id=effective_section_id,
+                session_id=batch_session_id,
                 original_filename=file.filename,
                 storage_path=f"uploads/raw/{safe_filename}",
                 annotated_storage_path=analysis_dict.get("annotated_storage_path"),
@@ -155,7 +175,9 @@ async def upload_and_analyze_cherries(
                 model_status_at_inference=analysis_dict["model_status_at_inference"],
                 inference_time_ms=analysis_dict["inference_time_ms"],
                 confidence_threshold=confidence_threshold,
+                tiles_processed=analysis_dict.get("tiles_processed", 1),
                 total_cherries=analysis_dict["total_cherries"],
+                evaluable_cherries=analysis_dict.get("evaluable_cherries", 0),
                 dark_brown_count=analysis_dict["dark_brown_count"],
                 green_count=analysis_dict["green_count"],
                 low_visibility_count=analysis_dict["low_visibility_count"],
@@ -166,12 +188,19 @@ async def upload_and_analyze_cherries(
                 low_visibility_pct=analysis_dict["low_visibility_pct"],
                 red_pct=analysis_dict["red_pct"],
                 yellow_pct=analysis_dict["yellow_pct"],
+                plant_ripeness_score=analysis_dict.get("plant_ripeness_score", 0),
                 maturity_stage=analysis_dict["maturity_stage"],
                 maturity_notes=analysis_dict["maturity_notes"],
                 detections_json=json.dumps(analysis_dict.get("detections", [])),
                 is_sample_data=False
             )
             db.add(db_analysis)
+            # Clear needs_reanalysis flag on any completed harvest operation for this section
+            if effective_section_id is not None:
+                db.query(HarvestOperation).filter(
+                    HarvestOperation.section_id == effective_section_id,
+                    HarvestOperation.needs_reanalysis == True,
+                ).update({"needs_reanalysis": False})
             db.commit()
             db.refresh(db_analysis)
             saved_id = db_analysis.id
@@ -281,7 +310,7 @@ async def upload_and_analyze_cherries(
             variety=inferred_variety
         )
 
-    plant_ripeness_calc = min(100, round((avg_eval_red * 1.0) + (avg_eval_yellow * 0.45)))
+    plant_ripeness_calc = min(100, round((avg_eval_red * 1.0) + (avg_eval_brown * 1.0) + (avg_eval_yellow * 0.50)))
 
     return BatchAnalysisResponse(
         section_id=effective_section_id,
@@ -348,7 +377,7 @@ def get_analysis_history(
         eval_yellow = round((a.yellow_count / eval_count) * 100, 2) if eval_count > 0 else 0.0
         eval_green = round((a.green_count / eval_count) * 100, 2) if eval_count > 0 else 0.0
         eval_brown = round((a.dark_brown_count / eval_count) * 100, 2) if eval_count > 0 else 0.0
-        p_score = min(100, round((eval_red * 1.0) + (eval_yellow * 0.45)))
+        p_score = min(100, round((eval_red * 1.0) + (eval_brown * 1.0) + (eval_yellow * 0.50)))
         a_mode = getattr(a, "analysis_mode", "branch") or "branch"
 
         results.append(

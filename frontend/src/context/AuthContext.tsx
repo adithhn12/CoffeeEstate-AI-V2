@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { User } from '../types';
+import { User, RegisterPayload } from '../types';
 import { api } from '../api/client';
 
 interface AuthContextType {
@@ -7,7 +7,7 @@ interface AuthContextType {
   token: string | null;
   isLoading: boolean;
   login: (usernameOrEmail: string, pass: string) => Promise<void>;
-  register: (username: string, email: string, pass: string) => Promise<void>;
+  register: (payload: RegisterPayload) => Promise<void>;
   logout: () => void;
 }
 
@@ -27,7 +27,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setUser(profile);
           setToken(storedToken);
         } catch {
-          // Token expired or invalid
           localStorage.removeItem('token');
           setToken(null);
           setUser(null);
@@ -46,8 +45,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(res.user);
   };
 
-  const register = async (username: string, email: string, pass: string) => {
-    const res = await api.register(username, email, pass);
+  const register = async (payload: RegisterPayload) => {
+    const res = await api.register(payload);
     localStorage.setItem('token', res.access_token);
     setToken(res.access_token);
     setUser(res.user);
