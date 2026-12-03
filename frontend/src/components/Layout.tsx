@@ -96,7 +96,7 @@ export const Layout: React.FC = () => {
     <div className="min-h-screen flex flex-col md:flex-row bg-[#faf8f5] text-stone-900">
       {/* ================= DESKTOP SIDEBAR ================= */}
       <aside
-        className={`hidden md:flex flex-col bg-estate-950 text-white border-r border-estate-900 transition-all duration-300 z-30 shrink-0 ${
+        className={`hidden md:flex flex-col bg-estate-950 text-white border-r border-estate-900 transition-all duration-300 z-30 shrink-0 md:sticky md:top-0 md:h-screen ${
           collapsed ? 'w-20' : 'w-64'
         }`}
       >
@@ -184,7 +184,7 @@ export const Layout: React.FC = () => {
         </div>
 
         {/* Navigation List */}
-        <nav className="flex-1 py-4 px-3 space-y-1.5 overflow-y-auto">
+        <nav className="flex-1 py-2.5 px-2.5 space-y-0.5 overflow-y-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = isNavActive(item);
@@ -193,18 +193,18 @@ export const Layout: React.FC = () => {
               <NavLink
                 key={item.label}
                 to={item.path}
-                className={`flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium transition-all ${
+                className={`flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all ${
                   active
                     ? 'bg-estate-800 text-white shadow-xs font-semibold ring-1 ring-emerald-500/30'
                     : 'text-estate-200 hover:text-white hover:bg-estate-900/80'
                 } ${collapsed ? 'justify-center' : ''}`}
                 title={collapsed ? item.label : undefined}
               >
-                <Icon size={20} className={active ? 'text-emerald-400' : 'text-estate-300'} />
+                <Icon size={18} className={active ? 'text-emerald-400 shrink-0' : 'text-estate-300 shrink-0'} />
                 {!collapsed && (
                   <div className="min-w-0">
-                    <span className="block leading-tight">{item.label}</span>
-                    <span className="text-[11px] text-estate-400 font-normal block mt-0.5">
+                    <span className="block leading-tight text-[13px]">{item.label}</span>
+                    <span className="text-[10px] text-estate-400 font-normal block mt-0.5 truncate">
                       {item.description}
                     </span>
                   </div>
@@ -272,7 +272,7 @@ export const Layout: React.FC = () => {
         </header>
 
         {/* Routed Page Content */}
-        <main className="flex-1 px-4 py-5 sm:px-6 sm:py-6 md:p-8 max-w-5xl mx-auto w-full pb-24 md:pb-8">
+        <main className="flex-1 px-4 py-5 sm:px-6 sm:py-6 md:p-8 max-w-7xl mx-auto w-full pb-24 md:pb-8">
           <Outlet />
         </main>
       </div>
@@ -280,10 +280,10 @@ export const Layout: React.FC = () => {
       {/* ================= MOBILE BOTTOM NAVIGATION ================= */}
       <nav
         aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/98 backdrop-blur-lg border-t border-stone-200/90 shadow-lg px-3 py-2 flex items-center justify-around"
-        style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 0px))' }}
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/98 backdrop-blur-lg border-t border-stone-200/90 shadow-lg px-2 py-1.5 flex items-center justify-around overflow-x-auto"
+        style={{ paddingBottom: 'calc(0.4rem + env(safe-area-inset-bottom, 0px))' }}
       >
-        {navItems.map((item) => {
+        {navItems.slice(0, 5).map((item) => {
           const Icon = item.icon;
           const active = isNavActive(item);
 

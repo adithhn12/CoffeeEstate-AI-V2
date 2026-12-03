@@ -239,7 +239,7 @@ export const Dashboard: React.FC = () => {
       </div>
 
       {/* Sections Readiness Grid + Recent Activity */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="lg:col-span-2 card-mobile space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-bold text-stone-900">Section Status & Harvest Readiness</h2>
@@ -252,33 +252,33 @@ export const Dashboard: React.FC = () => {
             <table className="w-full text-xs text-left">
               <thead>
                 <tr className="border-b border-stone-200 text-stone-500 uppercase text-[11px]">
-                  <th className="py-2 pr-3">Section</th>
-                  <th className="py-2 pr-3">Area</th>
-                  <th className="py-2 pr-3">Ripe %</th>
-                  <th className="py-2 pr-3">Priority / Stage</th>
-                  <th className="py-2 pr-3">Freshness</th>
-                  <th className="py-2 pr-3">Harvested</th>
-                  <th className="py-2 text-right">Workers</th>
+                  <th className="py-2 pr-3 whitespace-nowrap">Section</th>
+                  <th className="py-2 pr-3 whitespace-nowrap">Area</th>
+                  <th className="py-2 pr-3 whitespace-nowrap">Ripe %</th>
+                  <th className="py-2 pr-3 whitespace-nowrap">Priority / Stage</th>
+                  <th className="py-2 pr-3 whitespace-nowrap">Freshness</th>
+                  <th className="py-2 pr-3 whitespace-nowrap">Harvested</th>
+                  <th className="py-2 text-right whitespace-nowrap">Workers</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
                 {sections.map((sec) => (
                   <tr key={sec.id} className="hover:bg-stone-50">
-                    <td className="py-2.5 pr-3 font-semibold text-stone-900">
+                    <td className="py-2.5 pr-3 font-semibold text-stone-900 whitespace-nowrap">
                       <Link to={`/estate/sections/${sec.id}`} className="hover:text-emerald-800 hover:underline">
                         {sec.name}
                       </Link>
                     </td>
-                    <td className="py-2.5 pr-3 text-stone-600">
+                    <td className="py-2.5 pr-3 text-stone-600 whitespace-nowrap">
                       {sec.area_acres ? `${sec.area_acres} ac` : 'Unspecified'}
                     </td>
-                    <td className="py-2.5 pr-3 font-semibold text-rose-700">
+                    <td className="py-2.5 pr-3 font-semibold text-rose-700 whitespace-nowrap">
                       {sec.latest_analysis ? `${sec.latest_analysis.red_pct}%` : '—'}
                     </td>
                     <td className="py-2.5 pr-3 text-stone-700">
                       {sec.workflow_stage || sec.harvest_priority}
                     </td>
-                    <td className="py-2.5 pr-3">
+                    <td className="py-2.5 pr-3 whitespace-nowrap">
                       <span
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                           sec.freshness_status === 'Updated'
@@ -294,10 +294,10 @@ export const Dashboard: React.FC = () => {
                         {sec.freshness_status}
                       </span>
                     </td>
-                    <td className="py-2.5 pr-3 font-medium text-stone-700">
+                    <td className="py-2.5 pr-3 font-medium text-stone-700 whitespace-nowrap">
                       {sec.active_operation ? `${sec.active_operation.actual_harvested_kg} kg` : '—'}
                     </td>
-                    <td className="py-2.5 text-right font-semibold text-stone-900">{sec.assigned_workers}</td>
+                    <td className="py-2.5 text-right font-semibold text-stone-900 whitespace-nowrap">{sec.assigned_workers}</td>
                   </tr>
                 ))}
               </tbody>

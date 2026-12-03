@@ -23,7 +23,7 @@
 @layer components {
   /* Warm tactile card with subtle natural shadow and border */
   .card-mobile {
-    @apply bg-white border border-stone-200/90 rounded-2xl shadow-sm transition-all duration-150;
+    @apply bg-white border border-stone-200/90 rounded-2xl shadow-sm p-4 sm:p-5 transition-all duration-150;
   }
 
   .card-mobile-interactive {
