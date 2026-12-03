@@ -2,20 +2,21 @@ import React, { useState, useEffect } from 'react';
 import { FileSpreadsheet, Download, Filter } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { SectionInfo, LabourHistoryItem, HarvestDailyLogInfo } from '../types';
+import { SectionInfo, LabourHistoryItem, HarvestDailyLogInfo, HarvestOperationInfo } from '../types';
 
 export const ReportsHistory: React.FC = () => {
   const { user } = useAuth();
   const [sections, setSections] = useState<SectionInfo[]>([]);
   const [analyses, setAnalyses] = useState<any[]>([]);
   const [harvestLogs, setHarvestLogs] = useState<HarvestDailyLogInfo[]>([]);
+  const [harvestOps, setHarvestOps] = useState<HarvestOperationInfo[]>([]);
   const [labourHistory, setLabourHistory] = useState<LabourHistoryItem[]>([]);
   const [attendance, setAttendance] = useState<any[]>([]);
 
   const [sectionId, setSectionId] = useState<string>('');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<'analyses' | 'harvest' | 'labour' | 'attendance'>('analyses');
+  const [activeTab, setActiveTab] = useState<'analyses' | 'cycles' | 'harvest' | 'labour' | 'attendance'>('analyses');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -30,7 +31,7 @@ export const ReportsHistory: React.FC = () => {
   const loadReports = async () => {
     try {
       setLoading(true);
-      const [repRes, harvRes] = await Promise.all([
+      const [repRes, harvRes, opsRes] = await Promise.all([
         api.getReports({
           section_id: sectionId ? parseInt(sectionId, 10) : undefined,
           start_date: startDate || undefined,
@@ -41,9 +42,11 @@ export const ReportsHistory: React.FC = () => {
           start_date: startDate || undefined,
           end_date: endDate || undefined,
         }),
+        api.getHarvestOperations(sectionId ? parseInt(sectionId, 10) : undefined),
       ]);
       setAnalyses(repRes.analyses);
       setHarvestLogs(harvRes.logs);
+      setHarvestOps(opsRes.operations);
     } finally {
       setLoading(false);
     }
@@ -133,7 +136,7 @@ export const ReportsHistory: React.FC = () => {
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-stone-200 text-xs font-semibold">
-        {(['analyses', 'harvest', 'labour', 'attendance'] as const).map((tab) => (
+        {(['analyses', 'cycles', 'harvest', 'labour', 'attendance'] as const).map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
@@ -145,6 +148,8 @@ export const ReportsHistory: React.FC = () => {
           >
             {tab === 'analyses'
               ? `Ripeness Analyses (${analyses.length})`
+              : tab === 'cycles'
+              ? `Harvest Cycles (${harvestOps.length})`
               : tab === 'harvest'
               ? `Daily Harvest Logs (${harvestLogs.length})`
               : tab === 'labour'
@@ -189,6 +194,43 @@ export const ReportsHistory: React.FC = () => {
                     <td className="py-2 pr-3 text-emerald-700">{a.green_pct}%</td>
                     <td className="py-2 pr-3 text-stone-800">{a.dark_brown_pct}%</td>
                     <td className="py-2 font-bold">{a.plant_ripeness_score}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'cycles' && (
+        <div className="card-mobile overflow-x-auto">
+          {harvestOps.length === 0 ? (
+            <p className="text-xs text-stone-500 py-6 text-center">No harvest cycles recorded yet.</p>
+          ) : (
+            <table className="w-full text-xs text-left">
+              <thead>
+                <tr className="border-b border-stone-200 text-stone-500 uppercase text-[11px]">
+                  <th className="py-2 pr-3">Cycle</th>
+                  <th className="py-2 pr-3">Section</th>
+                  <th className="py-2 pr-3">Status</th>
+                  <th className="py-2 pr-3">Started</th>
+                  <th className="py-2 pr-3">Completed</th>
+                  <th className="py-2 pr-3">Harvested</th>
+                  <th className="py-2 pr-3">Days</th>
+                  <th className="py-2">Worker-Days</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100">
+                {harvestOps.map((op) => (
+                  <tr key={op.id}>
+                    <td className="py-2 pr-3 font-semibold">Cycle #{op.cycle_number ?? 1}</td>
+                    <td className="py-2 pr-3 font-semibold text-stone-900">{op.section_name}</td>
+                    <td className="py-2 pr-3 capitalize">{op.status.replace('_', ' ')}</td>
+                    <td className="py-2 pr-3 text-stone-600">{op.start_date ? new Date(op.start_date).toLocaleDateString() : '—'}</td>
+                    <td className="py-2 pr-3 text-stone-600">{op.completed_at ? new Date(op.completed_at).toLocaleDateString() : '—'}</td>
+                    <td className="py-2 pr-3 font-bold text-emerald-800">{op.actual_harvested_kg} kg</td>
+                    <td className="py-2 pr-3">{op.total_working_days}</td>
+                    <td className="py-2">{op.total_worker_days}</td>
                   </tr>
                 ))}
               </tbody>

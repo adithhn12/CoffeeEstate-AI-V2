@@ -39,6 +39,7 @@ def serialize_operation(db: Session, op: HarvestOperation, section: Section) -> 
         "section_id": op.section_id,
         "section_name": section.name if section else f"Section #{op.section_id}",
         "section_code": section.section_code if section else "",
+        "cycle_number": getattr(op, "cycle_number", 1) or 1,
         "status": op.status,
         "expected_target_kg": op.expected_target_kg,
         "actual_harvested_kg": total_kg,

@@ -140,6 +140,7 @@ export const Dashboard: React.FC = () => {
   const pendingSections = sections.filter(
     (s) => s.freshness_status === 'Outdated' || s.freshness_status === 'Not Analysed'
   );
+  const monitoringDueSections = sections.filter((s) => s.daily_monitoring_due);
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
@@ -163,6 +164,31 @@ export const Dashboard: React.FC = () => {
           </Link>
         </div>
       </div>
+
+      {/* Daily Ripeness Monitoring Reminders (only non-harvesting Monitoring sections) */}
+      {monitoringDueSections.length > 0 && (
+        <div className="p-4 bg-sky-50 border border-sky-200 rounded-2xl space-y-2.5 text-xs text-sky-950">
+          <div className="flex items-center gap-2 font-bold">
+            <Clock size={16} className="text-sky-700" />
+            <span>Daily Ripeness Monitoring Due ({monitoringDueSections.length} section{monitoringDueSections.length > 1 ? 's' : ''})</span>
+          </div>
+          <p className="text-sky-900">
+            End-of-day check: upload fresh images for non-harvesting sections in Monitoring status to track day-to-day ripeness without estimating by time.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {monitoringDueSections.map((sec) => (
+              <Link
+                key={sec.id}
+                to={`/analysis?sectionId=${sec.id}`}
+                className="px-3 py-1.5 bg-white hover:bg-sky-100 border border-sky-300 rounded-lg font-semibold text-sky-900 flex items-center gap-1.5"
+              >
+                <ScanEye size={13} />
+                {sec.name} ({sec.latest_analysis ? `${sec.latest_analysis.red_pct}% ripe · Last ${sec.last_analysis_date}` : 'Not analysed'})
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Outdated / Unanalyzed Warnings */}
       {pendingSections.length > 0 && (
@@ -226,14 +252,14 @@ export const Dashboard: React.FC = () => {
 
         <div className="card-mobile">
           <div className="flex items-center justify-between text-xs text-stone-500">
-            <span>Harvest Operations</span>
+            <span>Current Cycle Harvest</span>
             <Clock size={16} className="text-amber-600" />
           </div>
           <div className="text-2xl font-bold text-emerald-700 mt-1">
-            {overview.harvest_summary?.total_harvested_kg ?? 0} kg
+            {overview.harvest_summary?.current_cycle_harvested_kg ?? 0} kg
           </div>
           <div className="text-xs text-stone-500 mt-1">
-            {overview.harvest_summary?.active_operations_count ?? 0} active · {overview.harvest_summary?.completed_operations_count ?? 0} completed · {overview.harvest_summary?.reanalysis_required_count ?? 0} re-analysis
+            Cumulative: {overview.harvest_summary?.total_harvested_kg ?? 0} kg · {overview.harvest_summary?.active_operations_count ?? 0} active · {overview.harvest_summary?.completed_operations_count ?? 0} completed
           </div>
         </div>
       </div>
@@ -295,7 +321,12 @@ export const Dashboard: React.FC = () => {
                       </span>
                     </td>
                     <td className="py-2.5 pr-3 font-medium text-stone-700 whitespace-nowrap">
-                      {sec.active_operation ? `${sec.active_operation.actual_harvested_kg} kg` : '—'}
+                      <span className="block">{sec.current_cycle_harvested_kg ?? 0} kg</span>
+                      {(sec.cumulative_harvested_kg ?? 0) > 0 && (
+                        <span className="text-[10px] text-stone-500 block">
+                          Total: {sec.cumulative_harvested_kg} kg
+                        </span>
+                      )}
                     </td>
                     <td className="py-2.5 text-right font-semibold text-stone-900 whitespace-nowrap">{sec.assigned_workers}</td>
                   </tr>

@@ -216,13 +216,15 @@ export const SectionDetails: React.FC = () => {
       {detail.harvest_operations && detail.harvest_operations.length > 0 && (
         <div className="card-mobile space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="font-bold text-stone-900 text-sm">Harvest Operations & Daily Progress</h2>
+            <h2 className="font-bold text-stone-900 text-sm">
+              Harvest Cycles ({detail.harvest_operations.length}) · Current: {section.current_cycle_harvested_kg ?? 0} kg · Cumulative: {section.cumulative_harvested_kg ?? 0} kg
+            </h2>
             <Link to="/harvest" className="text-xs font-semibold text-emerald-800 hover:underline">Manage Harvest →</Link>
           </div>
-          {detail.harvest_operations.slice(0, 2).map((op) => (
+          {detail.harvest_operations.map((op) => (
             <div key={op.id} className="p-3 rounded-xl bg-stone-50 border border-stone-200 text-xs space-y-2">
               <div className="flex flex-wrap justify-between gap-2 font-semibold">
-                <span>Operation #{op.id} — <span className="capitalize">{op.status.replace('_', ' ')}</span></span>
+                <span>Cycle #{op.cycle_number ?? 1} — <span className="capitalize">{op.status.replace('_', ' ')}</span></span>
                 <span className="text-emerald-800">
                   {op.actual_harvested_kg} kg harvested
                   {op.expected_target_kg ? ` / ${op.expected_target_kg} kg target (${op.progress_pct}%, ${op.remaining_kg} kg remaining)` : ''}
@@ -235,6 +237,54 @@ export const SectionDetails: React.FC = () => {
               )}
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Day-by-Day Ripeness Progression */}
+      {detail.daily_trend && detail.daily_trend.length > 0 && (
+        <div className="card-mobile space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-bold text-stone-900 text-sm">Day-by-Day Measured Ripeness</h2>
+            <span className="text-[11px] text-stone-500">
+              {section.daily_monitoring_due ? 'Daily monitoring check due today' : section.is_monitoring ? 'Monitoring up to date' : section.workflow_stage}
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead>
+                <tr className="border-b border-stone-200 text-stone-500 text-[11px] uppercase">
+                  <th className="py-2 pr-3">Date</th>
+                  <th className="py-2 pr-3">Images</th>
+                  <th className="py-2 pr-3">Cherries</th>
+                  <th className="py-2 pr-3">Ripe %</th>
+                  <th className="py-2 pr-3">Day Change</th>
+                  <th className="py-2 pr-3">Semi-Ripe %</th>
+                  <th className="py-2">Unripe %</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100">
+                {detail.daily_trend.map((d) => (
+                  <tr key={d.date}>
+                    <td className="py-2 pr-3 font-medium text-stone-900">{d.date}</td>
+                    <td className="py-2 pr-3">{d.image_count}</td>
+                    <td className="py-2 pr-3">{d.total_cherries}</td>
+                    <td className="py-2 pr-3 font-semibold text-rose-700">{d.ripe_pct}%</td>
+                    <td className="py-2 pr-3 font-semibold">
+                      {d.delta_ripe_from_prev_day === null ? (
+                        <span className="text-stone-400">—</span>
+                      ) : (
+                        <span className={d.delta_ripe_from_prev_day >= 0 ? 'text-rose-700' : 'text-emerald-700'}>
+                          {d.delta_ripe_from_prev_day >= 0 ? '+' : ''}{d.delta_ripe_from_prev_day}%
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2 pr-3 text-amber-700">{d.semi_ripe_pct}%</td>
+                    <td className="py-2 text-emerald-700">{d.unripe_pct}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

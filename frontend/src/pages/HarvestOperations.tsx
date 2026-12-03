@@ -191,12 +191,12 @@ export const HarvestOperations: React.FC = () => {
             <span className="text-xl font-bold text-stone-900">{summary.completed}</span>
           </div>
           <div className="card-mobile">
-            <span className="text-stone-500 block">Total Harvested</span>
-            <span className="text-xl font-bold text-rose-700">{summary.total_harvested_kg} kg</span>
+            <span className="text-stone-500 block">Current Cycle</span>
+            <span className="text-xl font-bold text-emerald-700">{summary.current_cycle_harvested_kg ?? 0} kg</span>
           </div>
           <div className="card-mobile">
-            <span className="text-stone-500 block">Total Operations</span>
-            <span className="text-xl font-bold text-stone-900">{summary.total_operations}</span>
+            <span className="text-stone-500 block">Cumulative All Cycles</span>
+            <span className="text-xl font-bold text-rose-700">{summary.total_harvested_kg} kg</span>
           </div>
         </div>
       )}
@@ -302,7 +302,7 @@ export const HarvestOperations: React.FC = () => {
                     )}
                   </div>
                   <p className="text-[11px] text-stone-500 mt-0.5">
-                    Operation #{op.id} · Started: {op.start_date ? new Date(op.start_date).toLocaleDateString() : 'Not started'}
+                    Cycle #{op.cycle_number ?? 1} (Op #{op.id}) · Started: {op.start_date ? new Date(op.start_date).toLocaleDateString() : 'Not started'}
                     {op.completed_at && ` · Completed: ${new Date(op.completed_at).toLocaleDateString()}`}
                   </p>
                 </div>

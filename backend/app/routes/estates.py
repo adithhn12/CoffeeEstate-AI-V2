@@ -16,6 +16,7 @@ from app.services.estate_service import (
     enrich_section,
     get_available_worker_count,
     compute_evaluable_shares,
+    compute_aggregated_section_shares,
     SECTION_PALETTE,
 )
 
@@ -219,7 +220,8 @@ def get_section_details(
         raise HTTPException(status_code=404, detail="Section not found")
 
     cfg = get_or_create_settings(db, current_user.id)
-    enriched = enrich_section(db, sec, current_user.id, cfg.freshness_days_limit, cfg.due_soon_days)
+    ready_thresh = getattr(cfg, "harvest_ready_threshold_pct", 65.0) or 65.0
+    enriched = enrich_section(db, sec, current_user.id, cfg.freshness_days_limit, cfg.due_soon_days, ready_thresh)
 
     analyses = (
         db.query(ImageAnalysis)
@@ -280,12 +282,38 @@ def get_section_details(
             "delta_score": curr_h["plant_ripeness_score"] - prev_h["plant_ripeness_score"],
         }
 
+    # Day-by-day ripeness progression (grouped by calendar date, preserving all analyses)
+    by_day = {}
+    for a in analyses:
+        d_str = a.analyzed_at.date().isoformat()
+        by_day.setdefault(d_str, []).append(a)
+    daily_trend = []
+    prev_ripe = None
+    for d_str in sorted(by_day.keys()):
+        day_shares = compute_aggregated_section_shares(by_day[d_str])
+        if not day_shares:
+            continue
+        delta_ripe = round(day_shares["evaluable_red_pct"] - prev_ripe, 1) if prev_ripe is not None else None
+        prev_ripe = day_shares["evaluable_red_pct"]
+        daily_trend.append({
+            "date": d_str,
+            "image_count": day_shares["image_count"],
+            "total_cherries": day_shares["total_cherries"],
+            "ripe_pct": day_shares["evaluable_red_pct"],
+            "semi_ripe_pct": day_shares["evaluable_yellow_pct"],
+            "unripe_pct": day_shares["evaluable_green_pct"],
+            "overripe_pct": day_shares["evaluable_dark_brown_pct"],
+            "ripeness_score": day_shares["plant_ripeness_score"],
+            "delta_ripe_from_prev_day": delta_ripe,
+        })
+
     return {
         "section": enriched,
         "history": history,
         "assigned_worker_list": worker_list,
         "harvest_operations": harvest_ops,
         "ripeness_comparison": ripeness_comparison,
+        "daily_trend": daily_trend,
     }
 
 

@@ -424,9 +424,17 @@ export const EstateSections: React.FC = () => {
                 </span>
                 <span>
                   {sec.latest_analysis_at
-                    ? `${sec.analysis_count} img${sec.analysis_count === 1 ? '' : 's'} · Last: ${new Date(sec.latest_analysis_at).toLocaleDateString()}`
+                    ? `${sec.analysis_count} img${sec.analysis_count === 1 ? '' : 's'} · Last: ${sec.last_analysis_date || new Date(sec.latest_analysis_at).toLocaleDateString()}`
                     : 'Never analysed'}
                 </span>
+                {sec.daily_monitoring_due && (
+                  <Link
+                    to={`/analysis?sectionId=${sec.id}`}
+                    className="px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200 font-semibold text-[10px] hover:bg-sky-100"
+                  >
+                    Daily Check Due
+                  </Link>
+                )}
               </div>
               <div className="flex items-center gap-1.5">
                 <Link

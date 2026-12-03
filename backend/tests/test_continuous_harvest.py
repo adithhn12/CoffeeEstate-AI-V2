@@ -148,13 +148,58 @@ class TestContinuousHarvestCycle(unittest.TestCase):
         self.assertIsNotNone(det_a["ripeness_comparison"])
         self.assertFalse(det_a["harvest_operations"][0]["needs_reanalysis"])
 
-        # 10. Dashboard & Reports reflect real harvest data
+        # 10. Dashboard & Reports reflect Cycle #1 completed: current_cycle=0, cumulative=75
         ov = self.client.get("/api/analytics/overview", headers=hdr).json()
+        self.assertEqual(ov["harvest_summary"]["current_cycle_harvested_kg"], 0.0)
         self.assertEqual(ov["harvest_summary"]["total_harvested_kg"], 75.0)
         self.assertEqual(ov["harvest_summary"]["completed_operations_count"], 1)
 
         logs_rep = self.client.get("/api/harvest/logs", headers=hdr).json()
         self.assertEqual(logs_rep["total_kg"], 75.0)
+
+        # 11. Consecutive Cycle #2: reassign workers to Section A and start Cycle #2
+        conf2 = self.client.post("/api/labour/confirm", headers=hdr, json={
+            "allocations": [
+                {"section_id": sec_a["id"], "assigned_workers": 5},
+                {"section_id": sec_b["id"], "assigned_workers": 5},
+                {"section_id": sec_c["id"], "assigned_workers": 0},
+                {"section_id": sec_d["id"], "assigned_workers": 0},
+            ],
+            "allow_outdated_override": False,
+            "apply_to_workers": True,
+        })
+        self.assertEqual(conf2.status_code, 200)
+
+        op2_res = self.client.post("/api/harvest/operations", headers=hdr, json={
+            "section_id": sec_a["id"],
+            "expected_target_kg": 60.0,
+            "start_immediately": True,
+            "notes": "Cycle 2 second pass",
+        })
+        self.assertEqual(op2_res.status_code, 201, op2_res.text)
+        op2_id = op2_res.json()["id"]
+        self.assertEqual(op2_res.json()["cycle_number"], 2)
+        self.assertEqual(op2_res.json()["actual_harvested_kg"], 0.0)
+
+        # Log 25 kg in Cycle #2 -> current_cycle=25, cumulative=100, Cycle #1 untouched at 75
+        log_c2 = self.client.post(f"/api/harvest/operations/{op2_id}/logs", headers=hdr, json={
+            "log_date": today_str, "workers_present": 5, "workers_absent": 0, "quantity_kg": 25.0, "working_hours": 6.0
+        })
+        self.assertEqual(log_c2.status_code, 201)
+        self.assertEqual(log_c2.json()["actual_harvested_kg"], 25.0)
+
+        ov2 = self.client.get("/api/analytics/overview", headers=hdr).json()
+        self.assertEqual(ov2["harvest_summary"]["current_cycle_harvested_kg"], 25.0)
+        self.assertEqual(ov2["harvest_summary"]["total_harvested_kg"], 100.0)
+
+        ops_a = self.client.get(f"/api/harvest/operations?section_id={sec_a['id']}", headers=hdr).json()["operations"]
+        self.assertEqual(len(ops_a), 2)
+        c1 = next(o for o in ops_a if o["cycle_number"] == 1)
+        c2 = next(o for o in ops_a if o["cycle_number"] == 2)
+        self.assertEqual(c1["actual_harvested_kg"], 75.0)
+        self.assertEqual(len(c1["daily_logs"]), 2)
+        self.assertEqual(c2["actual_harvested_kg"], 25.0)
+        self.assertEqual(len(c2["daily_logs"]), 1)
 
 
 if __name__ == "__main__":

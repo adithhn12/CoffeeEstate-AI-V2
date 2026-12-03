@@ -14,6 +14,7 @@ class SettingsUpdateRequest(BaseModel):
     freshness_days_limit: int = Field(ge=1, le=30)
     due_soon_days: int = Field(ge=0, le=29)
     default_confidence_threshold: float = Field(ge=0.10, le=0.90)
+    harvest_ready_threshold_pct: float = Field(default=65.0, ge=20.0, le=95.0)
 
 
 @router.get("")
@@ -26,6 +27,7 @@ def get_settings(
         "freshness_days_limit": cfg.freshness_days_limit,
         "due_soon_days": cfg.due_soon_days,
         "default_confidence_threshold": cfg.default_confidence_threshold,
+        "harvest_ready_threshold_pct": getattr(cfg, "harvest_ready_threshold_pct", 65.0) or 65.0,
         "updated_at": cfg.updated_at.isoformat() if cfg.updated_at else None,
     }
 
@@ -45,6 +47,7 @@ def update_settings(
     cfg.freshness_days_limit = req.freshness_days_limit
     cfg.due_soon_days = req.due_soon_days
     cfg.default_confidence_threshold = req.default_confidence_threshold
+    cfg.harvest_ready_threshold_pct = req.harvest_ready_threshold_pct
     db.commit()
     db.refresh(cfg)
     return {
@@ -52,4 +55,5 @@ def update_settings(
         "freshness_days_limit": cfg.freshness_days_limit,
         "due_soon_days": cfg.due_soon_days,
         "default_confidence_threshold": cfg.default_confidence_threshold,
+        "harvest_ready_threshold_pct": cfg.harvest_ready_threshold_pct,
     }

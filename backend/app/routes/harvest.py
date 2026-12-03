@@ -71,6 +71,10 @@ def list_operations(
     items = [serialize_operation(db, op, sections.get(op.section_id)) for op in ops]
 
     total_harvested = round(sum(i["actual_harvested_kg"] for i in items), 2)
+    current_cycle_harvested = round(
+        sum(i["actual_harvested_kg"] for i in items if i["status"] in ("in_progress", "paused", "ready_to_start", "not_started")),
+        2,
+    )
     in_progress = sum(1 for i in items if i["status"] == "in_progress")
     paused = sum(1 for i in items if i["status"] == "paused")
     completed = sum(1 for i in items if i["status"] == "completed")
@@ -83,6 +87,7 @@ def list_operations(
             "paused": paused,
             "completed": completed,
             "awaiting_start": awaiting,
+            "current_cycle_harvested_kg": current_cycle_harvested,
             "total_harvested_kg": total_harvested,
         },
         "operations": items,
@@ -114,6 +119,19 @@ def create_operation(
             detail=f"{section.name} already has an active harvest operation (#{active_existing.id}, status={active_existing.status}). Complete it before starting a new cycle.",
         )
 
+    # Require post-harvest re-analysis before starting a new cycle (unless manual override)
+    last_completed = db.query(HarvestOperation).filter(
+        HarvestOperation.section_id == section.id,
+        HarvestOperation.status == "completed",
+    ).order_by(HarvestOperation.created_at.desc()).first()
+    if last_completed and last_completed.needs_reanalysis and not req.manual_override:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{section.name} completed Cycle #{last_completed.cycle_number} and requires fresh ripeness re-analysis before starting the next harvest cycle.",
+        )
+
+    next_cycle_num = db.query(HarvestOperation).filter(HarvestOperation.section_id == section.id).count() + 1
+
     assigned_workers = db.query(Worker).filter(
         Worker.current_section_id == section.id,
         Worker.employment_status == "active",
@@ -131,6 +149,7 @@ def create_operation(
             user_id=current_user.id,
             estate_id=estate.id,
             section_id=section.id,
+            cycle_number=next_cycle_num,
             status=init_status,
             expected_target_kg=req.expected_target_kg,
             actual_harvested_kg=0.0,

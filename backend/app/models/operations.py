@@ -83,6 +83,7 @@ class HarvestOperation(Base):
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     estate_id = Column(Integer, ForeignKey("estates.id", ondelete="CASCADE"), nullable=False, index=True)
     section_id = Column(Integer, ForeignKey("sections.id", ondelete="CASCADE"), nullable=False, index=True)
+    cycle_number = Column(Integer, nullable=False, default=1)
     status = Column(String(30), nullable=False, default="ready_to_start", index=True)
     # 'not_started' | 'ready_to_start' | 'in_progress' | 'paused' | 'completed'
     expected_target_kg = Column(Float, nullable=True)  # Optional; never fabricated
@@ -141,6 +142,7 @@ class AppSettings(Base):
     freshness_days_limit = Column(Integer, default=3)
     due_soon_days = Column(Integer, default=2)
     default_confidence_threshold = Column(Float, default=0.25)
+    harvest_ready_threshold_pct = Column(Float, default=65.0)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     user = relationship("User", back_populates="settings")

@@ -78,7 +78,7 @@ export const RipenessAnalysis: React.FC = () => {
 
   const [selectedHistoryItem, setSelectedHistoryItem] = useState<ImageAnalysis | null>(null);
   const [sections, setSections] = useState<SectionInfo[]>([]);
-  const [selectedSectionId, setSelectedSectionId] = useState<number | null>(null);
+  const [selectedSectionId, setSelectedSectionId] = useState<number | 'general' | null>(null);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -218,13 +218,20 @@ export const RipenessAnalysis: React.FC = () => {
 
 
       if (user && !selectedSectionId) {
-        setErrorMsg('Please select an estate section before running analysis.');
+        setErrorMsg('Please select an estate section or General Analysis before running analysis.');
         return;
       }
 
+      const isGeneral = selectedSectionId === 'general';
       const effectiveMode = user ? analysisMode : 'branch';
 
-      const res = await api.uploadAndAnalyze(user ? selectedSectionId : null, selectedFiles, confidence, effectiveMode);
+      const res = await api.uploadAndAnalyze(
+        user && !isGeneral ? (selectedSectionId as number) : null,
+        selectedFiles,
+        confidence,
+        effectiveMode,
+        !isGeneral
+      );
 
 
       setAnalysisResult(res);
@@ -236,7 +243,7 @@ export const RipenessAnalysis: React.FC = () => {
       }
 
       if (user) {
-        loadHistory(selectedSectionId ?? undefined);
+        loadHistory(selectedSectionId === 'general' ? undefined : (selectedSectionId ?? undefined));
         api.getCurrentEstate().then((e) => setSections(e.sections)).catch(() => {});
       }
 
@@ -268,7 +275,7 @@ export const RipenessAnalysis: React.FC = () => {
 
       }
 
-      loadHistory(selectedSectionId ?? undefined);
+      loadHistory(selectedSectionId === 'general' ? undefined : (selectedSectionId ?? undefined));
       if (user) {
         api.getCurrentEstate().then((e) => setSections(e.sections)).catch(() => {});
       }
@@ -624,7 +631,7 @@ export const RipenessAnalysis: React.FC = () => {
       <div className="card-mobile p-4 sm:p-6 space-y-4">
 
 
-        {/* Estate Section Selector — Mandatory when logged in */}
+        {/* Estate Section Selector — Includes General Preview option */}
         {user && (
           <div>
             <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
@@ -633,9 +640,11 @@ export const RipenessAnalysis: React.FC = () => {
             <select
               value={selectedSectionId ?? ''}
               onChange={(e) => {
-                const nextId = e.target.value ? parseInt(e.target.value, 10) : null;
+                const raw = e.target.value;
+                const nextId: number | 'general' | null =
+                  raw === 'general' ? 'general' : raw ? parseInt(raw, 10) : null;
                 setSelectedSectionId(nextId);
-                if (user) loadHistory(nextId ?? undefined);
+                if (user) loadHistory(nextId === 'general' ? undefined : (nextId ?? undefined));
               }}
               className="w-full px-3 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-xs font-semibold text-stone-900 focus:outline-none focus:border-emerald-700"
             >
@@ -645,8 +654,13 @@ export const RipenessAnalysis: React.FC = () => {
                   {sec.name} ({sec.area_acres ? `${sec.area_acres} ac` : 'Unspecified area'} — {sec.freshness_status})
                 </option>
               ))}
+              <option value="general">General Analysis (Do not save to any section)</option>
             </select>
-            {(() => {
+            {selectedSectionId === 'general' ? (
+              <div className="mt-2 p-2.5 rounded-xl bg-stone-100 border border-stone-200 text-[11px] text-stone-700">
+                General preview mode: Runs Faster R-CNN inference for inspection without saving to any section or affecting estate analytics.
+              </div>
+            ) : (() => {
               const activeSec = sections.find((s) => s.id === selectedSectionId);
               if (!activeSec || !activeSec.latest_analysis) return null;
               return (

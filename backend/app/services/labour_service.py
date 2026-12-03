@@ -50,12 +50,13 @@ def generate_labour_recommendation(
     4. Section acreage & ripeness urgency (1.00*Ripe + 1.15*Overripe + 0.25*SemiRipe).
     """
     cfg = get_or_create_settings(db, user_id)
+    ready_thresh = getattr(cfg, "harvest_ready_threshold_pct", 65.0) or 65.0
     sections = db.query(Section).filter(Section.estate_id == estate.id).order_by(Section.id).all()
     worker_stats = get_available_worker_count(db, estate)
     available_workers = worker_stats["available_workers"]
 
     enriched = [
-        enrich_section(db, s, user_id, cfg.freshness_days_limit, cfg.due_soon_days)
+        enrich_section(db, s, user_id, cfg.freshness_days_limit, cfg.due_soon_days, ready_thresh)
         for s in sections
     ]
 

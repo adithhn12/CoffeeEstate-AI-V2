@@ -8,6 +8,7 @@ export const AppSettingsPage: React.FC = () => {
   const [freshnessDays, setFreshnessDays] = useState('3');
   const [dueSoonDays, setDueSoonDays] = useState('2');
   const [defaultConf, setDefaultConf] = useState('0.25');
+  const [readyThresh, setReadyThresh] = useState('65');
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -18,6 +19,7 @@ export const AppSettingsPage: React.FC = () => {
         setFreshnessDays(String(s.freshness_days_limit));
         setDueSoonDays(String(s.due_soon_days));
         setDefaultConf(String(s.default_confidence_threshold));
+        setReadyThresh(String(s.harvest_ready_threshold_pct ?? 65));
       }).catch(() => {});
     }
   }, [user]);
@@ -32,6 +34,7 @@ export const AppSettingsPage: React.FC = () => {
         freshness_days_limit: parseInt(freshnessDays, 10),
         due_soon_days: parseInt(dueSoonDays, 10),
         default_confidence_threshold: parseFloat(defaultConf),
+        harvest_ready_threshold_pct: parseFloat(readyThresh),
       });
       setMsg('Application settings saved.');
     } catch (e: any) {
@@ -120,6 +123,23 @@ export const AppSettingsPage: React.FC = () => {
             />
             <p className="text-[11px] text-stone-500 mt-1">
               Default Faster R-CNN score threshold (0.25).
+            </p>
+          </div>
+          <div>
+            <label className="block font-semibold text-stone-700 mb-1">
+              Harvest-Ready Threshold (%)
+            </label>
+            <input
+              type="number"
+              step="1"
+              min="20"
+              max="95"
+              value={readyThresh}
+              onChange={(e) => setReadyThresh(e.target.value)}
+              className="w-full px-3 py-2 border border-stone-300 rounded-xl bg-stone-50"
+            />
+            <p className="text-[11px] text-stone-500 mt-1">
+              Sections reaching this ripe % become Ready for Harvest (default: 65%).
             </p>
           </div>
         </div>

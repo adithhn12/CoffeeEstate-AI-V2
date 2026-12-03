@@ -213,4 +213,22 @@ def run_database_migrations():
                     except Exception as e:
                         print(f"[Migration] Notice on labour_allocations.{col_name}: {e}")
 
+        cursor = conn.execute(text("PRAGMA table_info(harvest_operations)"))
+        harvest_op_cols = [row[1] for row in cursor.fetchall()]
+        if harvest_op_cols and "cycle_number" not in harvest_op_cols:
+            try:
+                conn.execute(text("ALTER TABLE harvest_operations ADD COLUMN cycle_number INTEGER NOT NULL DEFAULT 1"))
+                print("[Migration] Added column 'cycle_number' to 'harvest_operations'")
+            except Exception as e:
+                print(f"[Migration] Notice on harvest_operations.cycle_number: {e}")
+
+        cursor = conn.execute(text("PRAGMA table_info(app_settings)"))
+        settings_cols = [row[1] for row in cursor.fetchall()]
+        if settings_cols and "harvest_ready_threshold_pct" not in settings_cols:
+            try:
+                conn.execute(text("ALTER TABLE app_settings ADD COLUMN harvest_ready_threshold_pct FLOAT DEFAULT 65.0"))
+                print("[Migration] Added column 'harvest_ready_threshold_pct' to 'app_settings'")
+            except Exception as e:
+                print(f"[Migration] Notice on app_settings.harvest_ready_threshold_pct: {e}")
+
         conn.commit()

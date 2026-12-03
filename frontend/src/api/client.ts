@@ -77,7 +77,8 @@ export const api = {
     sectionId: number | null,
     files: File[],
     confidence = 0.25,
-    mode: 'branch' | 'whole_plant' = 'branch'
+    mode: 'branch' | 'whole_plant' = 'branch',
+    saveToSection = true
   ) => {
     const formData = new FormData();
     if (sectionId !== null && sectionId !== undefined) {
@@ -85,6 +86,7 @@ export const api = {
     }
     formData.append('confidence_threshold', confidence.toString());
     formData.append('analysis_mode', mode);
+    formData.append('save_to_section', saveToSection ? 'true' : 'false');
     files.forEach((f) => formData.append('files', f));
 
     return fetchJson<BatchAnalysisResponse>(`${API_BASE}/analysis/upload`, {

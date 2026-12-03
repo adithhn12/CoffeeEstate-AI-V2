@@ -36,6 +36,7 @@ async def upload_and_analyze_cherries(
     section_id: Optional[int] = Form(default=None),
     confidence_threshold: float = Form(default=0.25),
     analysis_mode: str = Form(default="branch"),
+    save_to_section: bool = Form(default=True),
     files: List[UploadFile] = File(...),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
@@ -59,9 +60,9 @@ async def upload_and_analyze_cherries(
 
     inferred_variety = section.coffee_variety if section else "Arabica (Selection 795)"
 
-    effective_section_id: Optional[int] = section_id
-    effective_estate_id: Optional[int] = section.estate_id if section else None
-    if effective_section_id is None and current_user:
+    effective_section_id: Optional[int] = section_id if save_to_section else None
+    effective_estate_id: Optional[int] = section.estate_id if (section and save_to_section) else None
+    if save_to_section and effective_section_id is None and current_user:
         user_estate = db.query(Estate).filter(Estate.user_id == current_user.id).first()
         if user_estate:
             effective_estate_id = user_estate.id
@@ -70,7 +71,7 @@ async def upload_and_analyze_cherries(
                 effective_section_id = first_section.id
                 section = first_section
                 inferred_variety = section.coffee_variety or inferred_variety
-    elif effective_section_id is None:
+    elif save_to_section and effective_section_id is None:
         first_section = db.query(Section).order_by(Section.id).first()
         if first_section:
             effective_section_id = first_section.id
@@ -156,10 +157,10 @@ async def upload_and_analyze_cherries(
                 detail=f"Error analyzing image '{file.filename}': {str(e)}"
             )
 
-        # 4. Save ImageAnalysis record to Database ONLY if user is logged in
+        # 4. Save ImageAnalysis record to Database ONLY if user is logged in and save_to_section is True
         saved_id = 0
         is_sample = False
-        if current_user:
+        if current_user and save_to_section:
             db_analysis = ImageAnalysis(
                 user_id=current_user.id,
                 estate_id=effective_estate_id,
@@ -314,7 +315,7 @@ async def upload_and_analyze_cherries(
 
     return BatchAnalysisResponse(
         section_id=effective_section_id,
-        section_name=section.name if section else None,
+        section_name=section.name if (section and save_to_section) else ("General Preview" if not save_to_section else None),
 
         analysis_mode=analysis_mode,
         total_images_analyzed=len(files),

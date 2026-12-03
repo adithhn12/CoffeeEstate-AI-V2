@@ -143,6 +143,7 @@ def compute_aggregated_section_shares(analyses: List[ImageAnalysis]) -> Optional
 def compute_harvest_priority_from_shares(
     shares: Optional[Dict[str, Any]],
     freshness_status: str,
+    harvest_ready_threshold: float = 65.0,
 ) -> str:
     if shares is None:
         return "Needs Analysis"
@@ -150,8 +151,8 @@ def compute_harvest_priority_from_shares(
         return "Re-Analysis Required"
     if shares["evaluable_dark_brown_pct"] >= 15.0:
         return "Critical (Overripe Risk)"
-    if shares["evaluable_red_pct"] >= 65.0 or (shares["evaluable_red_pct"] + shares["evaluable_dark_brown_pct"]) >= 70.0:
-        return "High (Harvest Ready)"
+    if shares["evaluable_red_pct"] >= harvest_ready_threshold or (shares["evaluable_red_pct"] + shares["evaluable_dark_brown_pct"]) >= (harvest_ready_threshold + 5.0):
+        return "Ready for Harvest"
     if (shares["evaluable_red_pct"] + shares["evaluable_yellow_pct"]) >= 45.0:
         return "Medium (Approaching)"
     return "Low (Monitoring)"
@@ -226,6 +227,7 @@ def enrich_section(
     user_id: int,
     freshness_days_limit: int = 3,
     due_soon_days: int = 2,
+    harvest_ready_threshold: float = 65.0,
 ) -> Dict[str, Any]:
     analyses = (
         db.query(ImageAnalysis)
@@ -240,7 +242,7 @@ def enrich_section(
         freshness_days_limit=freshness_days_limit,
         due_soon_days=due_soon_days,
     )
-    priority = compute_harvest_priority_from_shares(agg_shares, freshness_status)
+    priority = compute_harvest_priority_from_shares(agg_shares, freshness_status, harvest_ready_threshold)
 
     assigned_workers = (
         db.query(Worker)
@@ -251,13 +253,34 @@ def enrich_section(
         .count()
     )
 
-    latest_op = (
+    section_ops = (
         db.query(HarvestOperation)
         .filter(HarvestOperation.section_id == section.id)
         .order_by(HarvestOperation.created_at.desc())
-        .first()
+        .all()
     )
+    latest_op = section_ops[0] if section_ops else None
     active_op_dict = serialize_operation(db, latest_op, section) if latest_op else None
+    cumulative_harvested_kg = round(sum(op.actual_harvested_kg for op in section_ops), 2)
+    current_cycle_harvested_kg = (
+        latest_op.actual_harvested_kg
+        if (latest_op and latest_op.status in ("in_progress", "paused", "ready_to_start", "not_started"))
+        else 0.0
+    )
+    completed_cycles_count = sum(1 for op in section_ops if op.status == "completed")
+
+    has_active_harvest = latest_op is not None and latest_op.status in ("in_progress", "paused", "ready_to_start")
+    is_harvest_ready = priority in ("Ready for Harvest", "Critical (Overripe Risk)")
+    is_monitoring = (not has_active_harvest) and (not is_harvest_ready) and not (
+        latest_op is not None and latest_op.status == "completed" and latest_op.needs_reanalysis
+    )
+    analyzed_today = latest is not None and latest.analyzed_at.date() == date.today()
+    daily_monitoring_due = is_monitoring and (not analyzed_today)
+    pending_reanalysis = bool(
+        (latest_op is not None and latest_op.status == "completed" and latest_op.needs_reanalysis)
+        or freshness_status == "Outdated"
+        or daily_monitoring_due
+    )
 
     # Clear workflow stage distinction
     if latest_op and latest_op.status == "in_progress":
@@ -270,12 +293,12 @@ def enrich_section(
         workflow_stage = "Re-Analysis Required"
     elif latest is None:
         workflow_stage = "Needs Initial Analysis"
+    elif is_harvest_ready and assigned_workers == 0:
+        workflow_stage = "Ready for Harvest"
     elif assigned_workers > 0:
         workflow_stage = "Workers Assigned"
-    elif priority.startswith("Low"):
-        workflow_stage = "Monitoring Required"
     else:
-        workflow_stage = "Not Yet Assigned"
+        workflow_stage = "Monitoring"
 
     latest_dict = None
     if latest and agg_shares:
@@ -321,6 +344,13 @@ def enrich_section(
         "is_fresh_for_labour": is_fresh,
         "harvest_priority": priority,
         "workflow_stage": workflow_stage,
+        "is_monitoring": is_monitoring,
+        "daily_monitoring_due": daily_monitoring_due,
+        "pending_reanalysis": pending_reanalysis,
+        "last_analysis_date": latest.analyzed_at.date().isoformat() if latest else None,
+        "current_cycle_harvested_kg": round(current_cycle_harvested_kg, 2),
+        "cumulative_harvested_kg": cumulative_harvested_kg,
+        "completed_cycles_count": completed_cycles_count,
         "active_operation": active_op_dict,
         "latest_analysis": latest_dict,
     }
@@ -328,9 +358,10 @@ def enrich_section(
 
 def compute_estate_analytics(db: Session, estate: Estate, user_id: int) -> Dict[str, Any]:
     cfg = get_or_create_settings(db, user_id)
+    ready_thresh = getattr(cfg, "harvest_ready_threshold_pct", 65.0) or 65.0
     sections = db.query(Section).filter(Section.estate_id == estate.id).order_by(Section.id).all()
     enriched = [
-        enrich_section(db, s, user_id, cfg.freshness_days_limit, cfg.due_soon_days)
+        enrich_section(db, s, user_id, cfg.freshness_days_limit, cfg.due_soon_days, ready_thresh)
         for s in sections
     ]
 
@@ -372,7 +403,7 @@ def compute_estate_analytics(db: Session, estate: Estate, user_id: int) -> Dict[
         total_detected_cherries += la["total_cherries"]
 
         prio = s["harvest_priority"]
-        if prio.startswith("High") or prio.startswith("Critical"):
+        if prio.startswith("Ready") or prio.startswith("High") or prio.startswith("Critical"):
             ready_count += 1
         elif prio.startswith("Medium"):
             approaching_count += 1
@@ -441,6 +472,10 @@ def compute_estate_analytics(db: Session, estate: Estate, user_id: int) -> Dict[
     )
 
     total_harvested_kg = round(sum(op.actual_harvested_kg for op in all_ops), 2)
+    current_cycle_harvested_kg = round(
+        sum(op.actual_harvested_kg for op in all_ops if op.status in ("in_progress", "paused", "ready_to_start", "not_started")),
+        2,
+    )
     in_progress_ops = [op for op in all_ops if op.status == "in_progress"]
     completed_ops = [op for op in all_ops if op.status == "completed"]
     reanalysis_needed = [s for s in enriched if s["workflow_stage"].endswith("Re-Analysis Required")]
@@ -465,6 +500,7 @@ def compute_estate_analytics(db: Session, estate: Estate, user_id: int) -> Dict[
         "freshness_config": {
             "freshness_days_limit": cfg.freshness_days_limit,
             "due_soon_days": cfg.due_soon_days,
+            "harvest_ready_threshold_pct": ready_thresh,
         },
         "summary": {
             "total_sections": len(enriched),
@@ -496,6 +532,7 @@ def compute_estate_analytics(db: Session, estate: Estate, user_id: int) -> Dict[
             "completed_operations_count": len(completed_ops),
             "awaiting_harvest_count": len(awaiting_harvest),
             "reanalysis_required_count": len(reanalysis_needed),
+            "current_cycle_harvested_kg": current_cycle_harvested_kg,
             "total_harvested_kg": total_harvested_kg,
             "recent_harvest_logs": [
                 {

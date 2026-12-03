@@ -112,6 +112,26 @@ class TestMultiImageSectionAggregation(unittest.TestCase):
         iso_del = self.client.delete(f"/api/analysis/history/{rem_id}", headers=hdr2)
         self.assertEqual(iso_del.status_code, 404)
 
+        # 5. General Analysis (save_to_section=false) returns results without saving to any section
+        gen_up = self.client.post(
+            "/api/analysis/upload",
+            headers=hdr,
+            data={"confidence_threshold": "0.25", "analysis_mode": "branch", "save_to_section": "false"},
+            files=[("files", (self.val_imgs[0].name, img0, "image/jpeg"))],
+        )
+        self.assertEqual(gen_up.status_code, 200, gen_up.text)
+        gen_data = gen_up.json()
+        self.assertIsNone(gen_data["section_id"])
+        self.assertEqual(gen_data["section_name"], "General Preview")
+        self.assertGreater(gen_data["aggregated_total_cherries"], 0)
+        self.assertEqual(gen_data["individual_results"][0]["id"], 0)
+
+        # Confirm Section A & Section B counts were NOT affected by General Analysis
+        det_a_final = self.client.get(f"/api/estates/sections/{sec_a['id']}", headers=hdr).json()
+        det_b_final = self.client.get(f"/api/estates/sections/{sec_b['id']}", headers=hdr).json()
+        self.assertEqual(len(det_a_final["history"]), 2)
+        self.assertEqual(len(det_b_final["history"]), 0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

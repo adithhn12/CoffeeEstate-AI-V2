@@ -180,6 +180,13 @@ export interface SectionInfo {
   is_fresh_for_labour: boolean;
   harvest_priority: string;
   workflow_stage?: string;
+  is_monitoring?: boolean;
+  daily_monitoring_due?: boolean;
+  pending_reanalysis?: boolean;
+  last_analysis_date?: string | null;
+  current_cycle_harvested_kg?: number;
+  cumulative_harvested_kg?: number;
+  completed_cycles_count?: number;
   active_operation?: HarvestOperationInfo | null;
   latest_analysis: SectionLatestAnalysis | null;
 }
@@ -204,6 +211,7 @@ export interface HarvestOperationInfo {
   section_id: number;
   section_name: string;
   section_code: string;
+  cycle_number?: number;
   status: 'not_started' | 'ready_to_start' | 'in_progress' | 'paused' | 'completed';
   expected_target_kg: number | null;
   actual_harvested_kg: number;
@@ -284,6 +292,17 @@ export interface SectionDetailResponse {
     delta_overripe_pct: number;
     delta_score: number;
   } | null;
+  daily_trend?: Array<{
+    date: string;
+    image_count: number;
+    total_cherries: number;
+    ripe_pct: number;
+    semi_ripe_pct: number;
+    unripe_pct: number;
+    overripe_pct: number;
+    ripeness_score: number;
+    delta_ripe_from_prev_day: number | null;
+  }>;
 }
 
 export interface WorkerInfo {
@@ -416,6 +435,7 @@ export interface AnalyticsOverview {
     completed_operations_count: number;
     awaiting_harvest_count: number;
     reanalysis_required_count: number;
+    current_cycle_harvested_kg?: number;
     total_harvested_kg: number;
     recent_harvest_logs: Array<{
       id: number;
@@ -439,5 +459,6 @@ export interface AppSettingsInfo {
   freshness_days_limit: number;
   due_soon_days: number;
   default_confidence_threshold: number;
+  harvest_ready_threshold_pct?: number;
   updated_at?: string | null;
 }
